@@ -85,6 +85,8 @@ dependencies {
     implementation 'androidx.compose.ui:ui-graphics'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.navigation:navigation-compose:2.8.5'
+    // Provides the XML Theme.Material3.* styles used in res/values/themes.xml.
+    implementation 'com.google.android.material:material:1.12.0'
 
     // Dependency injection — used so the enforcement Services (which Android
     // instantiates itself, not via normal constructor injection) can still get
