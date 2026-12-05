@@ -67,7 +67,7 @@ class PolicyEnforcementEngine @Inject constructor(
         }
 
         val now = LocalTime.now()
-        val today = DayOfWeek.now().value - 1 // backend uses 0=Monday..6=Sunday; java.time DayOfWeek is 1=Monday..7=Sunday
+        val today = LocalDate.now().dayOfWeek.value - 1 // backend uses 0=Monday..6=Sunday; java.time DayOfWeek is 1=Monday..7=Sunday
         val activeSchedule = cachedPolicy.schedules.firstOrNull { schedule ->
             schedule.isEnabled &&
                 today in schedule.daysOfWeek &&
