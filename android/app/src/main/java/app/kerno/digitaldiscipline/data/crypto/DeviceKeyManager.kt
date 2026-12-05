@@ -84,7 +84,7 @@ class DeviceKeyManager @Inject constructor() {
      * an unencrypted key file, and honestly documented as the fallback tier
      * it is rather than presented as equivalent security to the hardware path.
      */
-    private var softwareFallbackSigner: SoftwareEd25519Signer? = null
+    private var softwareFallbackSigner: TinkBackedSigner? = null
 
     private val useHardwareBacking: Boolean by lazy { isHardwareEd25519Available() }
 
