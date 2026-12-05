@@ -4,6 +4,7 @@ import app.kerno.digitaldiscipline.data.local.CachedAppLimit
 import app.kerno.digitaldiscipline.data.local.CachedFocusSession
 import app.kerno.digitaldiscipline.data.local.CachedPolicyEntity
 import app.kerno.digitaldiscipline.data.local.PolicyCacheDao
+import app.kerno.digitaldiscipline.data.local.UnlockGrants
 import app.kerno.digitaldiscipline.data.local.UsageSessionEntity
 import app.kerno.digitaldiscipline.data.local.UsageTrackingDao
 import java.time.Instant
@@ -24,6 +25,11 @@ private class FakeUsageDao(private val minutes: Int) : UsageTrackingDao {
     override suspend fun markSynced(ids: List<String>) {}
 }
 
+private class FakeGrants(private val granted: Set<String> = emptySet()) : UnlockGrants {
+    override suspend fun grant(packageName: String, untilEpochMillis: Long) {}
+    override suspend fun isGranted(packageName: String, nowEpochMillis: Long) = packageName in granted
+}
+
 class PolicyEnforcementEngineTest {
 
     private fun policy(
@@ -42,8 +48,8 @@ class PolicyEnforcementEngineTest {
         )
     }
 
-    private fun engine(policy: CachedPolicyEntity?, usedMinutes: Int = 0) =
-        PolicyEnforcementEngine(FakePolicyDao(policy), FakeUsageDao(usedMinutes))
+    private fun engine(policy: CachedPolicyEntity?, usedMinutes: Int = 0, granted: Set<String> = emptySet()) =
+        PolicyEnforcementEngine(FakePolicyDao(policy), FakeUsageDao(usedMinutes), FakeGrants(granted))
 
     @Test
     fun allowsEverythingWhenNoPolicyIsCached() = runTest {
@@ -87,6 +93,16 @@ class PolicyEnforcementEngineTest {
         assertEquals(
             EnforcementDecision.Allow,
             engine(policy(validForMillis = longExpired, limits = limits), usedMinutes = 99)
+                .evaluateForegroundApp("com.example.app")
+        )
+    }
+
+    @Test
+    fun anActiveUnlockGrantAllowsAnAppThatIsOverItsLimit() = runTest {
+        val limits = listOf(CachedAppLimit("com.example.app", "Example", 5))
+        assertEquals(
+            EnforcementDecision.Allow,
+            engine(policy(limits = limits), usedMinutes = 60, granted = setOf("com.example.app"))
                 .evaluateForegroundApp("com.example.app")
         )
     }
