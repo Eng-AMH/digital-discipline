@@ -10,6 +10,14 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Standard network access — required for all API communication with the backend. -->
+    <!-- Lets the limits screen list launchable apps (no QUERY_ALL_PACKAGES needed). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
