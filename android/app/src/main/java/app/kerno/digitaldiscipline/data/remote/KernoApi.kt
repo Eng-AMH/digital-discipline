@@ -5,7 +5,9 @@ import app.kerno.digitaldiscipline.data.remote.model.UnlockTokenResponse
 import com.squareup.moshi.JsonClass
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 
@@ -46,6 +48,30 @@ interface KernoApi {
         @Path("tokenId") tokenId: String,
         @Body request: RedeemTokenRequest
     ): Response<UnlockTokenResponse>
+
+    @POST("api/auth/login/")
+    suspend fun login(@Body request: LoginRequest): Response<TokenResponse>
+
+    @POST("api/auth/refresh/")
+    suspend fun refreshToken(@Body request: RefreshRequest): Response<RefreshResponse>
+
+    @POST("api/accounts/register/")
+    suspend fun registerAccount(@Body request: AccountRegisterRequest): Response<Unit>
+
+    @GET("api/dashboard/")
+    suspend fun getDashboard(): Response<DashboardResponse>
+
+    @GET("api/policies/app-limits/")
+    suspend fun getAppLimits(): Response<List<AppLimitDto>>
+
+    @POST("api/policies/app-limits/")
+    suspend fun createAppLimit(@Body request: AppLimitWrite): Response<AppLimitDto>
+
+    @PATCH("api/policies/app-limits/{id}/")
+    suspend fun updateAppLimit(@Path("id") id: String, @Body request: AppLimitWrite): Response<AppLimitDto>
+
+    @DELETE("api/policies/app-limits/{id}/")
+    suspend fun deleteAppLimit(@Path("id") id: String): Response<Unit>
 
     @GET("api/devices/server-public-key/")
     suspend fun getServerPublicKey(): Response<ServerPublicKeyResponse>
@@ -109,7 +135,9 @@ data class UnlockRequestBody(
 @JsonClass(generateAdapter = true)
 data class UnlockRequestResponse(
     val id: String,
-    val status: String
+    val status: String,
+    // Set by the backend once a token has been minted (auto-approved or approved).
+    val token_id: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -117,3 +145,60 @@ data class RedeemTokenRequest(val device: String)
 
 @JsonClass(generateAdapter = true)
 data class ServerPublicKeyResponse(val server_public_key: String)
+
+@JsonClass(generateAdapter = true)
+data class LoginRequest(val email: String, val password: String)
+
+@JsonClass(generateAdapter = true)
+data class TokenResponse(val access: String, val refresh: String)
+
+@JsonClass(generateAdapter = true)
+data class RefreshRequest(val refresh: String)
+
+// The backend rotates refresh tokens, so a refresh response carries a new one.
+@JsonClass(generateAdapter = true)
+data class RefreshResponse(val access: String, val refresh: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class AccountRegisterRequest(
+    val email: String,
+    val username: String,
+    val display_name: String,
+    val password: String,
+    val password_confirm: String
+)
+
+@JsonClass(generateAdapter = true)
+data class AppLimitDto(
+    val id: String,
+    val package_name: String,
+    val display_name: String,
+    val daily_minutes: Int,
+    val is_enabled: Boolean
+)
+
+@JsonClass(generateAdapter = true)
+data class AppLimitWrite(
+    val package_name: String,
+    val display_name: String,
+    val daily_minutes: Int,
+    val is_enabled: Boolean = true
+)
+
+@JsonClass(generateAdapter = true)
+data class DashboardApp(
+    val package_name: String,
+    val display_name: String,
+    val used_minutes: Int,
+    val limit_minutes: Int,
+    val status: String
+)
+
+@JsonClass(generateAdapter = true)
+data class DashboardResponse(
+    val focus_score: Int?,
+    val screen_time_minutes: Int,
+    val social_media_minutes: Int,
+    val time_saved_minutes: Int,
+    val apps: List<DashboardApp>
+)
