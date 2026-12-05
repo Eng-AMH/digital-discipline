@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.adapter
 import java.time.Instant
@@ -62,8 +63,10 @@ data class CachedPolicyEntity(
     }
 }
 
+@JsonClass(generateAdapter = true)
 data class CachedAppLimit(val packageName: String, val displayName: String, val dailyMinutes: Int)
 
+@JsonClass(generateAdapter = true)
 data class CachedWebsiteLimit(val domain: String, val category: String, val dailyMinutes: Int?)
 
 data class CachedSchedule(
@@ -76,6 +79,7 @@ data class CachedSchedule(
     val isEnabled: Boolean = true
 )
 
+@JsonClass(generateAdapter = true)
 data class CachedFocusSession(
     val id: String,
     val plannedMinutes: Int,
@@ -88,6 +92,7 @@ data class CachedFocusSession(
  * (already a dependency for API responses) rather than a second JSON library,
  * so nested list/object fields serialize to a JSON string column.
  */
+@OptIn(kotlin.ExperimentalStdlibApi::class)
 class PolicyTypeConverters {
     private val moshi = Moshi.Builder().build()
 
@@ -130,7 +135,8 @@ class PolicyTypeConverters {
  * converted back to LocalTime for the actual CachedSchedule domain model that
  * the rest of the app (PolicyEnforcementEngine) works with.
  */
-private data class CachedScheduleJson(
+@JsonClass(generateAdapter = true)
+internal data class CachedScheduleJson(
     val mode: String,
     val startTime: String,
     val endTime: String,
@@ -140,11 +146,11 @@ private data class CachedScheduleJson(
     val isEnabled: Boolean
 )
 
-private fun CachedSchedule.toJsonModel() = CachedScheduleJson(
+internal fun CachedSchedule.toJsonModel() = CachedScheduleJson(
     mode, startTime.toString(), endTime.toString(), daysOfWeek, blockedPackages, allowedPackages, isEnabled
 )
 
-private fun CachedScheduleJson.toDomainModel() = CachedSchedule(
+internal fun CachedScheduleJson.toDomainModel() = CachedSchedule(
     mode, LocalTime.parse(startTime), LocalTime.parse(endTime), daysOfWeek, blockedPackages, allowedPackages, isEnabled
 )
 
