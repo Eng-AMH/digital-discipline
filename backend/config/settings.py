@@ -13,7 +13,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def env(key, default=None, required=False):
-    value = os.environ.get(key, default)
+    value = os.environ.get(key)
+    # An empty string counts as unset. CI passes unset secrets as "", and an
+    # empty value must never silently override a default or mask a missing key.
+    if value is None or value == "":
+        value = default
     if required and value is None:
         raise RuntimeError(
             f"Required environment variable '{key}' is not set. See .env.example."
@@ -31,8 +35,21 @@ def env_bool(key, default=False):
 # ---------------------------------------------------------------------------
 # Core
 # ---------------------------------------------------------------------------
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-only-insecure-key-DO-NOT-USE-IN-PRODUCTION")
 DEBUG = env_bool("DJANGO_DEBUG", default=True)
+
+# Fail closed: the insecure development fallbacks are only allowed while
+# DEBUG is on. With DEBUG off, a missing key stops startup with a clear error
+# instead of silently running with a publicly known key.
+_DEV_SECRET_KEY = "dev-only-insecure-key-DO-NOT-USE-IN-PRODUCTION"
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="")
+if not SECRET_KEY:
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY is not set. It is required when DJANGO_DEBUG is false. See .env.example."
+        )
+    SECRET_KEY = _DEV_SECRET_KEY
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1").split(",")
 
 AUTH_USER_MODEL = "accounts.User"
@@ -227,10 +244,16 @@ else:
 #              print(base64.b64encode(k.private_bytes_raw()).decode())"
 # NEVER commit a real value — .env.example documents this as required.
 # ---------------------------------------------------------------------------
-UNLOCK_TOKEN_SIGNING_KEY_B64 = env(
-    "UNLOCK_TOKEN_SIGNING_KEY_B64",
-    default="4NHXV3yEbBWTQrVLQq4b0X6bfR33nmcJ9Xz9vQ0ZbUE=",  # dev-only fixed key, DO NOT use in prod
-)
+_DEV_UNLOCK_SIGNING_KEY_B64 = "4NHXV3yEbBWTQrVLQq4b0X6bfR33nmcJ9Xz9vQ0ZbUE="  # dev-only fixed key
+UNLOCK_TOKEN_SIGNING_KEY_B64 = env("UNLOCK_TOKEN_SIGNING_KEY_B64", default="")
+if not UNLOCK_TOKEN_SIGNING_KEY_B64:
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "UNLOCK_TOKEN_SIGNING_KEY_B64 is not set. It is required when DJANGO_DEBUG is false. See .env.example."
+        )
+    UNLOCK_TOKEN_SIGNING_KEY_B64 = _DEV_UNLOCK_SIGNING_KEY_B64
 
 # ---------------------------------------------------------------------------
 # AI Coach provider — architecture doc §6. 'mock' ships by default since no
