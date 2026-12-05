@@ -7,19 +7,8 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import app.kerno.digitaldiscipline.enforcement.DomainFilterVpnService
+import app.kerno.digitaldiscipline.ui.theme.KernoTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -50,8 +39,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                OnboardingPermissionsScreen(
+            KernoTheme {
+                KernoApp(
                     onRequestUsageAccess = { openUsageAccessSettings() },
                     onRequestAccessibility = { openAccessibilitySettings() },
                     onRequestVpn = { requestVpnPermission() }
@@ -92,37 +81,6 @@ class MainActivity : ComponentActivity() {
         } else {
             // Already consented previously — start directly.
             startService(Intent(this, DomainFilterVpnService::class.java))
-        }
-    }
-}
-
-@Composable
-private fun OnboardingPermissionsScreen(
-    onRequestUsageAccess: () -> Unit,
-    onRequestAccessibility: () -> Unit,
-    onRequestVpn: () -> Unit
-) {
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Kerno needs a few permissions to work", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "You'll be taken to Android Settings for each one — Kerno cannot enable these automatically, by design.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
-            )
-            Button(onClick = onRequestUsageAccess, modifier = Modifier.padding(vertical = 4.dp)) {
-                Text("Grant Usage Access")
-            }
-            Button(onClick = onRequestAccessibility, modifier = Modifier.padding(vertical = 4.dp)) {
-                Text("Enable Accessibility Service")
-            }
-            Button(onClick = onRequestVpn, modifier = Modifier.padding(vertical = 4.dp)) {
-                Text("Enable Website Filtering")
-            }
         }
     }
 }
