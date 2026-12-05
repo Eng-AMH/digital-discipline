@@ -2,6 +2,7 @@ package app.kerno.digitaldiscipline.data.remote
 
 import app.kerno.digitaldiscipline.data.remote.model.SignedPolicyBlob
 import app.kerno.digitaldiscipline.data.remote.model.UnlockTokenResponse
+import com.squareup.moshi.JsonClass
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -50,6 +51,7 @@ interface KernoApi {
     suspend fun getServerPublicKey(): Response<ServerPublicKeyResponse>
 }
 
+@JsonClass(generateAdapter = true)
 data class DeviceRegisterRequest(
     val platform: String = "ANDROID",
     val name: String,
@@ -59,6 +61,7 @@ data class DeviceRegisterRequest(
     val public_key: String
 )
 
+@JsonClass(generateAdapter = true)
 data class DeviceResponse(
     val id: String,
     val platform: String,
@@ -67,6 +70,7 @@ data class DeviceResponse(
     val is_healthy: Boolean
 )
 
+@JsonClass(generateAdapter = true)
 data class HeartbeatRequest(
     val accessibility_service_active: Boolean,
     val vpn_service_active: Boolean,
@@ -78,6 +82,7 @@ data class HeartbeatRequest(
     val signature: String = ""
 )
 
+@JsonClass(generateAdapter = true)
 data class ActivityLogEntry(
     val target_type: String,
     val target_identifier: String,
@@ -87,9 +92,12 @@ data class ActivityLogEntry(
     val session_ended_at: String
 )
 
+@JsonClass(generateAdapter = true)
 data class ActivityLogBatchRequest(val entries: List<ActivityLogEntry>)
+@JsonClass(generateAdapter = true)
 data class ActivitySyncResponse(val synced_count: Int)
 
+@JsonClass(generateAdapter = true)
 data class UnlockRequestBody(
     val device: String,
     val package_name: String,
@@ -98,11 +106,14 @@ data class UnlockRequestBody(
     val reason_note: String = ""
 )
 
+@JsonClass(generateAdapter = true)
 data class UnlockRequestResponse(
     val id: String,
     val status: String
 )
 
+@JsonClass(generateAdapter = true)
 data class RedeemTokenRequest(val device: String)
 
+@JsonClass(generateAdapter = true)
 data class ServerPublicKeyResponse(val server_public_key: String)
