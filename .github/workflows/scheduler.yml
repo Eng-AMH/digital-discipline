@@ -9,14 +9,43 @@ jobs:
   scheduled-tasks:
     runs-on: ubuntu-latest
     steps:
+      # The tasks must run against the real production database. Without the
+      # repository secrets they cannot do real work, so say so plainly and skip
+      # the run instead of failing every 15 minutes or pretending to succeed.
+      - name: Check required secrets
+        id: config
+        env:
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          UNLOCK_TOKEN_SIGNING_KEY_B64: ${{ secrets.UNLOCK_TOKEN_SIGNING_KEY_B64 }}
+        run: |
+          missing=""
+          for name in DJANGO_SECRET_KEY DATABASE_URL UNLOCK_TOKEN_SIGNING_KEY_B64; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Maintenance tasks NOT run::Missing repository secrets:$missing. Add them in Settings > Secrets and variables > Actions. No tasks ran."
+            echo "### Maintenance tasks did not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing repository secrets:$missing" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
       - uses: actions/setup-python@v5
+        if: steps.config.outputs.ready == 'true'
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
       - name: Install backend dependencies
+        if: steps.config.outputs.ready == 'true'
         working-directory: backend
         run: pip install -r requirements.txt
       - name: Run maintenance tasks
+        if: steps.config.outputs.ready == 'true'
         working-directory: backend
         env:
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
