@@ -92,15 +92,17 @@ class DomainFilterVpnService : VpnService() {
 
         while (true) {
             val length = input.read(buffer)
-            if (length <= 0) continue
+            // read() returns -1 once the tunnel is closed. Treating that like an
+            // empty read made this loop spin forever at 100% CPU after stop.
+            if (length < 0) break
+            if (length == 0) continue
 
             val packet = buffer.copyOf(length)
-            val dnsQuery = DnsPacketParser.tryParseQuery(packet) ?: run {
-                // Not a parseable DNS query (could be a non-DNS packet that
-                // slipped through, or a DNS response/malformed packet) —
-                // forward as-is rather than drop, since dropping unrecognized
-                // traffic would break the DNS resolution path this service
-                // depends on for legitimate lookups too.
+            val dnsQuery = DnsPacketParser.tryParseQuery(packet)
+            if (dnsQuery == null) {
+                // Not a parseable DNS query (non-DNS packet, DNS response or
+                // malformed packet): forward as-is rather than drop, since
+                // dropping unrecognized traffic would break legitimate lookups.
                 output.write(packet)
                 continue
             }
