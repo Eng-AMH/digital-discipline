@@ -1,6 +1,7 @@
 package app.kerno.digitaldiscipline.enforcement
 
 import app.kerno.digitaldiscipline.data.local.PolicyCacheDao
+import app.kerno.digitaldiscipline.data.local.UnlockGrants
 import app.kerno.digitaldiscipline.data.local.UsageTrackingDao
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -37,10 +38,14 @@ import javax.inject.Singleton
 @Singleton
 class PolicyEnforcementEngine @Inject constructor(
     private val policyCacheDao: PolicyCacheDao,
-    private val usageTrackingDao: UsageTrackingDao
+    private val usageTrackingDao: UsageTrackingDao,
+    private val unlockGrants: UnlockGrants
 ) {
 
     suspend fun evaluateForegroundApp(packageName: String): EnforcementDecision {
+        // A redeemed unlock token grants extra time for this app until it expires.
+        if (unlockGrants.isGranted(packageName)) return EnforcementDecision.Allow
+
         val cachedPolicy = policyCacheDao.getCurrentPolicy() ?: return EnforcementDecision.Allow
         // If the cached policy blob's own valid_until has passed and no
         // refresh has succeeded (see PolicySyncWorker's retry/backoff),
