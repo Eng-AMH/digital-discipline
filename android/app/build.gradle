@@ -21,8 +21,8 @@ android {
                     // reliability and for AccessibilityService window-content
                     // change events to behave consistently across OEM skins.
         targetSdk 35
-        versionCode 1
-        versionName "1.0.0-mvp"
+        versionCode 2
+        versionName "1.0.0-mvp2"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
