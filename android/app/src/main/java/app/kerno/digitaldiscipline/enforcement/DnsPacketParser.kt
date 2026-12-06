@@ -158,8 +158,6 @@ object DnsPacketParser {
      */
     fun buildNxDomainResponse(originalPacket: ByteArray, query: ParsedDnsQuery): ByteArray {
         val ipHeaderLength = (originalPacket[0].toInt() and 0x0F) * 4
-        val udpStart = ipHeaderLength
-        val dnsStart = query.dnsPayloadOffset
 
         val responseHeader = ByteArray(DNS_HEADER_SIZE)
         query.transactionId.copyInto(responseHeader, 0)
@@ -173,31 +171,14 @@ object DnsPacketParser {
         responseHeader[10] = 0x00; responseHeader[11] = 0x00 // ARCOUNT=0
 
         val dnsPayload = responseHeader + query.questionSectionBytes
-        val responsePacket = originalPacket.copyOfRange(0, dnsStart) + dnsPayload
-
-        val udpLengthFieldOffset = udpStart + 4
-        val newUdpLength = 8 + dnsPayload.size
-        if (udpLengthFieldOffset + 1 < responsePacket.size) {
-            responsePacket[udpLengthFieldOffset] = ((newUdpLength shr 8) and 0xFF).toByte()
-            responsePacket[udpLengthFieldOffset + 1] = (newUdpLength and 0xFF).toByte()
-        }
-        // UDP checksum recalculation is INTENTIONALLY LEFT AS AN EXPLICIT GAP,
-        // not silently skipped. Zeroing the checksum field (0x0000) is
-        // technically valid per RFC 768 for IPv4 UDP — a zero checksum means
-        // "no checksum computed," which some network stacks accept and some
-        // (particularly if any NAT/middlebox-like processing happens between
-        // this VPN TUN interface and the app) may not. This is the safe,
-        // honest interim choice rather than leaving the ORIGINAL query
-        // packet's now-stale checksum in place, which would definitely be
-        // wrong. Full checksum computation (over the UDP pseudo-header
-        // including source/dest IP) should be implemented and verified on a
-        // real device before this ships — see class doc comment's testing list.
-        val udpChecksumOffset = udpStart + 6
-        if (udpChecksumOffset + 1 < responsePacket.size) {
-            responsePacket[udpChecksumOffset] = 0x00
-            responsePacket[udpChecksumOffset + 1] = 0x00
-        }
-
-        return responsePacket
+        // Built through the same reply path as a relayed answer: source and
+        // destination addresses and ports swapped back to the client, lengths
+        // rewritten and the IP header checksum recomputed. Writing the query's
+        // own header back unchanged (the previous behaviour) produced a packet
+        // still addressed client:ephemeral -> resolver:53, which the stack
+        // never delivers to the app that asked, so a blocked domain hung
+        // instead of failing fast. The UDP checksum stays zero, which RFC 768
+        // permits for IPv4.
+        return DnsRelay.buildResponse(originalPacket, ipHeaderLength, dnsPayload)
     }
 }
