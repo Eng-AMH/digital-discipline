@@ -221,6 +221,34 @@ class FocusSessionStartView(APIView):
         return Response(FocusSessionSerializer(session).data, status=status.HTTP_201_CREATED)
 
 
+class FocusSessionCurrentView(APIView):
+    """§7 Focus Mode: the session the Today screen reads as the active one.
+
+    Owner-scoped: only the caller's own sessions are ever considered, so one
+    user can never observe another user's focus state. Answers with
+    active=false and a null session when nothing is running, rather than a 404,
+    because "no session" is a normal state the Today screen renders, not an
+    error it has to handle.
+    """
+
+    def get(self, request):
+        session = (
+            FocusSession.objects
+            .filter(user=request.user, status=FocusSession.Status.ACTIVE)
+            .order_by("-started_at")
+            .first()
+        )
+        if session is None:
+            return Response({"active": False, "session": None})
+
+        data = FocusSessionSerializer(session).data
+        planned = session.planned_minutes or 0
+        elapsed = int((timezone.now() - session.started_at).total_seconds() // 60)
+        data["elapsed_minutes"] = max(0, elapsed)
+        data["remaining_minutes"] = max(0, planned - elapsed)
+        return Response({"active": True, "session": data})
+
+
 class FocusSessionEndView(APIView):
     def post(self, request, session_id):
         session = get_object_or_404(FocusSession, id=session_id, user=request.user, status=FocusSession.Status.ACTIVE)
