@@ -15,6 +15,7 @@ urlpatterns = [
     path("schedules/", views.ScheduleListCreateView.as_view(), name="schedule-list-create"),
     path("schedules/<uuid:pk>/", views.ScheduleDetailView.as_view(), name="schedule-detail"),
 
+    path("focus/current/", views.FocusSessionCurrentView.as_view(), name="focus-current"),
     path("focus/start/", views.FocusSessionStartView.as_view(), name="focus-start"),
     path("focus/<uuid:session_id>/end/", views.FocusSessionEndView.as_view(), name="focus-end"),
 
