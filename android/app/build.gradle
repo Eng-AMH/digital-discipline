@@ -27,9 +27,28 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        release {
+            // Read from android/keystore.properties, which is NOT committed.
+            def propsFile = rootProject.file('keystore.properties')
+            if (propsFile.exists()) {
+                def props = new Properties()
+                propsFile.withInputStream { props.load(it) }
+                storeFile file(props['storeFile'])
+                storePassword props['storePassword']
+                keyAlias props['keyAlias']
+                keyPassword props['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled true
+            // Minification is off for the signed sideload build: R8 shrinking is
+            // not needed to install and would add a failure mode that cannot be
+            // verified without a device.
+            minifyEnabled false
+            signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // HONESTY NOTE: no real production backend domain exists for this
             // build (see di/NetworkModule.kt's doc comment) — this placeholder
@@ -39,7 +58,7 @@ android {
             // loudly/obviously if someone forgets to set it, rather than
             // silently pointing at a domain that happens to resolve to
             // something unintended.
-            buildConfigField "String", "API_BASE_URL", "\"https://REPLACE-WITH-REAL-BACKEND-URL.example/\""
+            buildConfigField "String", "API_BASE_URL", "\"https://kernoapi.pythonanywhere.com/\""
         }
         debug {
             applicationIdSuffix ".debug"
@@ -56,7 +75,7 @@ android {
             // host machine's actual LAN IP instead, which a developer sets
             // via local.properties or a build variant, not by editing this
             // shared default.
-            buildConfigField "String", "API_BASE_URL", "\"http://10.0.2.2:8000/\""
+            buildConfigField "String", "API_BASE_URL", "\"https://kernoapi.pythonanywhere.com/\""
         }
     }
 
