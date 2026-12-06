@@ -167,25 +167,13 @@ class DomainFilterVpnService : VpnService() {
     private fun relayDnsQuery(packet: ByteArray, length: Int): ByteArray? {
         val socket = upstreamSocket ?: return null
         val upstream = upstreamAddress ?: return null
-        if (length < 28) return null
-        if (((packet[0].toInt() shr 4) and 0x0F) != 4) return null
-
-        val headerLength = (packet[0].toInt() and 0x0F) * 4
-        if (headerLength < 20 || length < headerLength + 8) return null
-        val protocol = packet[9].toInt() and 0xFF
-        if (protocol != UDP_PROTOCOL) return null
-
-        val payloadOffset = headerLength + 8
-        val payloadLength = length - payloadOffset
-        if (payloadLength <= 0) return null
+        // Packet validation lives in DnsRelay so it can be unit tested on a
+        // plain JVM: anything that is not an IPv4/UDP packet with a DNS
+        // payload returns null here and is dropped by the caller.
+        val query = DnsRelay.extractQuery(packet, length) ?: return null
 
         val responseBuffer = ByteArray(MAX_DNS_RESPONSE)
-        val request = DatagramPacket(
-            packet.copyOfRange(payloadOffset, length),
-            payloadLength,
-            upstream,
-            DNS_PORT
-        )
+        val request = DatagramPacket(query.payload, query.payload.size, upstream, DNS_PORT)
         val response = DatagramPacket(responseBuffer, responseBuffer.size)
         try {
             socket.send(request)
@@ -195,42 +183,11 @@ class DomainFilterVpnService : VpnService() {
             return null
         }
 
-        val dnsLength = response.length
-        val totalLength = headerLength + 8 + dnsLength
-        val out = ByteArray(totalLength)
-        System.arraycopy(packet, 0, out, 0, headerLength)
-
-        // Swap source/destination addresses and ports so the packet looks like
-        // it came from the DNS server the client originally queried.
-        System.arraycopy(packet, 16, out, 12, 4)
-        System.arraycopy(packet, 12, out, 16, 4)
-        System.arraycopy(packet, headerLength + 2, out, headerLength, 2)
-        System.arraycopy(packet, headerLength, out, headerLength + 2, 2)
-
-        val udpLength = 8 + dnsLength
-        out[headerLength + 4] = ((udpLength shr 8) and 0xFF).toByte()
-        out[headerLength + 5] = (udpLength and 0xFF).toByte()
-        // A zero UDP checksum is legal for IPv4 and avoids recomputing one.
-        out[headerLength + 6] = 0
-        out[headerLength + 7] = 0
-        System.arraycopy(response.data, 0, out, headerLength + 8, dnsLength)
-
-        out[2] = ((totalLength shr 8) and 0xFF).toByte()
-        out[3] = (totalLength and 0xFF).toByte()
-        out[8] = DEFAULT_TTL.toByte()
-        out[10] = 0
-        out[11] = 0
-        var sum = 0
-        var index = 0
-        while (index < headerLength) {
-            sum += ((out[index].toInt() and 0xFF) shl 8) or (out[index + 1].toInt() and 0xFF)
-            index += 2
-        }
-        while ((sum shr 16) != 0) sum = (sum and 0xFFFF) + (sum shr 16)
-        val checksum = sum.inv() and 0xFFFF
-        out[10] = ((checksum shr 8) and 0xFF).toByte()
-        out[11] = (checksum and 0xFF).toByte()
-        return out
+        return DnsRelay.buildResponse(
+            packet,
+            query.headerLength,
+            response.data.copyOf(response.length)
+        )
     }
 
     /**
